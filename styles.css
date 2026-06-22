@@ -209,6 +209,32 @@ input:focus {
   pointer-events: none;
 }
 
+.sync-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.sync-status {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-strong);
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 850;
+}
+
+.auth-form {
+  display: grid;
+  gap: 10px;
+}
+
+.auth-form .primary-action {
+  margin-top: 2px;
+}
+
 .panel-divider {
   height: 1px;
   margin: 20px 0;
@@ -554,7 +580,8 @@ input:focus {
   input,
   .primary-action,
   .secondary-action,
-  .import-action {
+  .import-action,
+  .sync-status {
     min-height: 48px;
   }
 

@@ -65,6 +65,20 @@
             <label class="import-action" for="importData">Import data</label>
             <input id="importData" type="file" accept="application/json,.json" />
           </div>
+
+          <div class="panel-divider"></div>
+
+          <section class="sync-panel" aria-label="Cloud sync">
+            <div class="sync-status" id="syncStatus">Local only</div>
+            <form id="authForm" class="auth-form">
+              <label for="authEmail">Email</label>
+              <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" />
+              <label for="authPassword">Password</label>
+              <input id="authPassword" type="password" autocomplete="current-password" placeholder="Password" />
+              <button type="submit" class="primary-action">Sign in / create</button>
+            </form>
+            <button id="signOut" type="button" class="secondary-action" hidden>Sign out</button>
+          </section>
         </aside>
 
         <section class="main-column">
@@ -101,6 +115,6 @@
       </article>
     </template>
 
-    <script src="./app.js"></script>
+    <script type="module" src="./app.js"></script>
   </body>
 </html>
