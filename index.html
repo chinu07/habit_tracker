@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5f3ee" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Habit Ledger" />
+    <title>Habit Ledger</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="topbar" aria-label="Habit overview">
+        <div>
+          <p class="eyebrow">Habit Ledger</p>
+          <h1>Today is the only square that matters.</h1>
+        </div>
+        <div class="summary-grid" aria-live="polite">
+          <div class="metric">
+            <span id="todayScore">0%</span>
+            <small>today</small>
+          </div>
+          <div class="metric">
+            <span id="currentStreak">0</span>
+            <small>best streak</small>
+          </div>
+          <div class="metric">
+            <span id="activeHabits">0</span>
+            <small>habits</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="workspace">
+        <aside class="panel">
+          <form id="habitForm" class="habit-form">
+            <label for="habitName">Habit</label>
+            <input id="habitName" name="habitName" type="text" maxlength="34" placeholder="Read for 20 minutes" required />
+
+            <label for="habitColor">Color</label>
+            <div class="swatches" id="colorSwatches" role="radiogroup" aria-label="Habit color"></div>
+
+            <button type="submit" class="primary-action">Add habit</button>
+          </form>
+
+          <div class="panel-divider"></div>
+
+          <div class="tools">
+            <button id="prevWeek" type="button" class="icon-button" aria-label="Previous week" title="Previous week">‹</button>
+            <div class="week-label" id="weekLabel"></div>
+            <button id="nextWeek" type="button" class="icon-button" aria-label="Next week" title="Next week">›</button>
+          </div>
+
+          <button id="jumpToday" type="button" class="secondary-action">Jump to today</button>
+        </aside>
+
+        <section class="tracker" aria-label="Habit tracker">
+          <div class="weekday-row" id="weekdayRow"></div>
+          <div class="habit-list" id="habitList"></div>
+          <div class="empty-state" id="emptyState">
+            <h2>Add your first habit</h2>
+            <p>Start small: water, stretching, reading, sunlight, meditation, practice.</p>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <template id="habitTemplate">
+      <article class="habit-row">
+        <div class="habit-name">
+          <span class="color-dot"></span>
+          <strong></strong>
+          <button type="button" class="delete-button" aria-label="Delete habit" title="Delete habit">×</button>
+        </div>
+        <div class="day-cells"></div>
+        <div class="streak-badge"></div>
+      </article>
+    </template>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
