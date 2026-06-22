@@ -16,6 +16,9 @@ const weekLabel = document.querySelector("#weekLabel");
 const todayScore = document.querySelector("#todayScore");
 const currentStreak = document.querySelector("#currentStreak");
 const activeHabits = document.querySelector("#activeHabits");
+const historyRange = document.querySelector("#historyRange");
+const historySummary = document.querySelector("#historySummary");
+const historyChart = document.querySelector("#historyChart");
 const template = document.querySelector("#habitTemplate");
 
 if ("serviceWorker" in navigator) {
@@ -38,6 +41,9 @@ document.querySelector("#jumpToday").addEventListener("click", () => {
   weekStart = startOfWeek(new Date());
   render();
 });
+
+document.querySelector("#exportData").addEventListener("click", exportData);
+document.querySelector("#importData").addEventListener("change", importData);
 
 habitForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -87,6 +93,7 @@ function render() {
   renderWeekHeader();
   renderHabits();
   renderMetrics();
+  renderHistory();
 }
 
 function renderSwatches() {
@@ -181,6 +188,82 @@ function renderMetrics() {
   todayScore.textContent = `${percent}%`;
   currentStreak.textContent = best;
   activeHabits.textContent = state.habits.length;
+}
+
+function renderHistory() {
+  const days = Array.from({ length: 30 }, (_, index) => addDays(new Date(), index - 29));
+  const first = days[0];
+  const last = days[days.length - 1];
+  const dailyTotals = days.map((day) => {
+    const key = dateKey(day);
+    return state.habits.filter((habit) => habit.completions[key]).length;
+  });
+  const totalPossible = state.habits.length * days.length;
+  const totalDone = dailyTotals.reduce((sum, count) => sum + count, 0);
+  const completionRate = totalPossible ? Math.round((totalDone / totalPossible) * 100) : 0;
+  const perfectDays = dailyTotals.filter((count) => state.habits.length > 0 && count === state.habits.length).length;
+  const activeDays = dailyTotals.filter((count) => count > 0).length;
+
+  historyRange.textContent = `${formatShort(first)} - ${formatShort(last)}`;
+  historySummary.innerHTML = "";
+  [
+    ["30-day rate", `${completionRate}%`],
+    ["Active days", activeDays],
+    ["Perfect days", perfectDays]
+  ].forEach(([label, value]) => {
+    const card = document.createElement("div");
+    card.className = "history-stat";
+    card.innerHTML = `<strong>${value}</strong><span>${label}</span>`;
+    historySummary.append(card);
+  });
+
+  historyChart.innerHTML = "";
+  days.forEach((day, index) => {
+    const count = dailyTotals[index];
+    const level = state.habits.length ? Math.round((count / state.habits.length) * 4) : 0;
+    const cell = document.createElement("div");
+    cell.className = `history-cell level-${level}`;
+    cell.title = `${day.toLocaleDateString()}: ${count} of ${state.habits.length} habits`;
+    cell.setAttribute("aria-label", cell.title);
+    cell.textContent = day.getDate();
+    historyChart.append(cell);
+  });
+}
+
+function exportData() {
+  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), ...state }, null, 2);
+  const blob = new Blob([payload], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `habit-ledger-${dateKey(new Date())}.json`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.addEventListener("load", () => {
+    try {
+      const imported = JSON.parse(reader.result);
+      if (!Array.isArray(imported.habits)) throw new Error("Missing habits");
+      state.habits = imported.habits.map((habit) => ({
+        id: habit.id || crypto.randomUUID(),
+        name: String(habit.name || "Untitled habit").slice(0, 34),
+        color: habit.color || COLORS[0],
+        completions: habit.completions && typeof habit.completions === "object" ? habit.completions : {}
+      }));
+      saveState();
+      render();
+    } catch {
+      window.alert("That file does not look like Habit Ledger data.");
+    } finally {
+      event.target.value = "";
+    }
+  });
+  reader.readAsText(file);
 }
 
 function getWeekDays() {

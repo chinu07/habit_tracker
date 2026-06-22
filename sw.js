@@ -1,4 +1,4 @@
-const CACHE_NAME = "habit-ledger-v2";
+const CACHE_NAME = "habit-ledger-v3";
 const APP_ASSETS = [
   "./",
   "./index.html",

@@ -57,15 +57,34 @@
           </div>
 
           <button id="jumpToday" type="button" class="secondary-action">Jump to today</button>
+
+          <div class="panel-divider"></div>
+
+          <div class="data-actions">
+            <button id="exportData" type="button" class="secondary-action">Export data</button>
+            <label class="import-action" for="importData">Import data</label>
+            <input id="importData" type="file" accept="application/json,.json" />
+          </div>
         </aside>
 
-        <section class="tracker" aria-label="Habit tracker">
-          <div class="weekday-row" id="weekdayRow"></div>
-          <div class="habit-list" id="habitList"></div>
-          <div class="empty-state" id="emptyState">
-            <h2>Add your first habit</h2>
-            <p>Start small: water, stretching, reading, sunlight, meditation, practice.</p>
-          </div>
+        <section class="main-column">
+          <section class="tracker" aria-label="Habit tracker">
+            <div class="weekday-row" id="weekdayRow"></div>
+            <div class="habit-list" id="habitList"></div>
+            <div class="empty-state" id="emptyState">
+              <h2>Add your first habit</h2>
+              <p>Start small: water, stretching, reading, sunlight, meditation, practice.</p>
+            </div>
+          </section>
+
+          <section class="history-panel" aria-label="Habit history">
+            <div class="section-heading">
+              <h2>History</h2>
+              <span id="historyRange"></span>
+            </div>
+            <div class="history-summary" id="historySummary"></div>
+            <div class="history-chart" id="historyChart"></div>
+          </section>
         </section>
       </section>
     </main>
