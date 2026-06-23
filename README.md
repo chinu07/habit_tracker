@@ -10,40 +10,44 @@ A lightweight habit tracker that works as a static web app and can be added to a
 - Move between weeks
 - Track today's completion percentage
 - See current streaks
+- Sync through a Google Sheet
 - Offline-ready service worker
 - iPhone home-screen metadata and icons
 
 ## Storage
 
 Habit data is cached locally in the browser using `localStorage` under the key `habit-ledger-v1`.
-When Firebase is configured and the user is signed in, the central copy is stored in Firestore at:
+When Google Sheet sync is configured, the central copy is stored in this spreadsheet:
 
 ```text
-users/{firebaseAuthUserId}
+https://docs.google.com/spreadsheets/d/1LNhzdi8fpgHp2u2tA8I5kNHg_kJMQe44AMK9Nx2hgiQ/edit
 ```
 
-Use the same email/password on iPhone and desktop to sync the same habits and history.
+The Apps Script bridge writes:
 
-## Firebase Setup
+- `HabitData`: one JSON snapshot used by the app
+- `Habits`: readable habit rows
+- `Completions`: readable historical completion rows
 
-1. Create a Firebase project.
-2. Add a Web app in Firebase project settings.
-3. Enable Authentication -> Sign-in method -> Email/Password.
-4. Create a Firestore database.
-5. Replace the placeholder values in `firebase-config.js` with the Firebase web app config.
-6. Use these Firestore rules:
+## Google Sheet Sync Setup
 
-```text
-rules_version = '2';
+1. Open the Google Sheet.
+2. Go to Extensions -> Apps Script.
+3. Paste the contents of `apps-script/Code.gs` into the Apps Script editor.
+4. Click Save.
+5. Click Deploy -> New deployment.
+6. Choose type: Web app.
+7. Execute as: Me.
+8. Who has access: Anyone.
+9. Click Deploy and authorize it.
+10. Copy the Web app URL.
+11. Paste that URL into `sheet-config.js` as `SHEET_SYNC_ENDPOINT`.
 
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-  }
-}
+```js
+export const SHEET_SYNC_ENDPOINT = "https://script.google.com/macros/s/.../exec";
 ```
+
+The deployment URL is effectively the write key for the sheet, so do not share it publicly beyond the app repo if you want to keep edits private.
 
 ## Run Locally
 

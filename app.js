@@ -1,27 +1,13 @@
-import { firebaseConfig } from "./firebase-config.js";
+import { SHEET_SYNC_ENDPOINT } from "./sheet-config.js";
 
 const STORAGE_KEY = "habit-ledger-v1";
 const COLORS = ["#27745a", "#c5543d", "#2d6f9f", "#7c5ab8", "#c28a22", "#4a7f38"];
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const state = loadState();
 let selectedColor = COLORS[0];
 let weekStart = startOfWeek(new Date());
-let auth = null;
-let db = null;
-let userDoc = null;
-let unsubscribeCloud = null;
-let currentUser = null;
-let applyingCloudState = false;
-let syncReady = false;
-let createUserWithEmailAndPassword = null;
-let doc = null;
-let firebaseSignOut = null;
-let getDoc = null;
-let onSnapshot = null;
-let serverTimestamp = null;
-let setDoc = null;
-let signInWithEmailAndPassword = null;
+let saveTimer = null;
+let isApplyingSheetState = false;
 
 const habitForm = document.querySelector("#habitForm");
 const habitName = document.querySelector("#habitName");
@@ -37,10 +23,6 @@ const historyRange = document.querySelector("#historyRange");
 const historySummary = document.querySelector("#historySummary");
 const historyChart = document.querySelector("#historyChart");
 const syncStatus = document.querySelector("#syncStatus");
-const authForm = document.querySelector("#authForm");
-const authEmail = document.querySelector("#authEmail");
-const authPassword = document.querySelector("#authPassword");
-const signOutButton = document.querySelector("#signOut");
 const template = document.querySelector("#habitTemplate");
 
 if ("serviceWorker" in navigator) {
@@ -64,10 +46,9 @@ document.querySelector("#jumpToday").addEventListener("click", () => {
   render();
 });
 
+document.querySelector("#syncNow").addEventListener("click", loadFromSheet);
 document.querySelector("#exportData").addEventListener("click", exportData);
 document.querySelector("#importData").addEventListener("change", importData);
-authForm.addEventListener("submit", handleAuthSubmit);
-signOutButton.addEventListener("click", handleSignOut);
 
 habitForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -78,6 +59,7 @@ habitForm.addEventListener("submit", (event) => {
     id: crypto.randomUUID(),
     name,
     color: selectedColor,
+    createdAt: new Date().toISOString(),
     completions: {}
   });
 
@@ -86,7 +68,8 @@ habitForm.addEventListener("submit", (event) => {
   render();
 });
 
-setupCloudSync();
+setupSheetSync();
+render();
 
 function loadState() {
   const saved = localStorage.getItem(STORAGE_KEY);
@@ -98,12 +81,14 @@ function loadState() {
         id: crypto.randomUUID(),
         name: "Morning walk",
         color: COLORS[0],
+        createdAt: new Date().toISOString(),
         completions: {}
       },
       {
         id: crypto.randomUUID(),
         name: "Read",
         color: COLORS[2],
+        createdAt: new Date().toISOString(),
         completions: {}
       }
     ]
@@ -112,11 +97,7 @@ function loadState() {
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  if (syncReady && userDoc && !applyingCloudState) {
-    setDoc(userDoc, { habits: state.habits, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {
-      setSyncStatus("Cloud save failed");
-    });
-  }
+  if (!isApplyingSheetState) scheduleSheetSave();
 }
 
 function render() {
@@ -196,7 +177,7 @@ function renderHabits() {
       button.style.background = habit.completions[key] ? habit.color : "";
       button.setAttribute("aria-label", `${habit.name} on ${day.toLocaleDateString()}`);
       button.addEventListener("click", () => {
-        habit.completions[key] = !habit.completions[key];
+        habit.completions[key] = habit.completions[key] ? undefined : new Date().toISOString();
         if (!habit.completions[key]) delete habit.completions[key];
         saveState();
         render();
@@ -292,111 +273,94 @@ function importData(event) {
   reader.readAsText(file);
 }
 
-async function setupCloudSync() {
-  if (!isFirebaseConfigured()) {
-    setSyncStatus("Cloud not configured");
-    authForm.hidden = true;
+function setupSheetSync() {
+  if (!isSheetConfigured()) {
+    setSyncStatus("Sheet not configured");
     return;
   }
 
-  try {
-    const appModule = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js");
-    const authModule = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js");
-    const firestoreModule = await import("https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js");
+  setSyncStatus("Loading sheet...");
+  loadFromSheet();
+}
 
-    createUserWithEmailAndPassword = authModule.createUserWithEmailAndPassword;
-    doc = firestoreModule.doc;
-    firebaseSignOut = authModule.signOut;
-    getDoc = firestoreModule.getDoc;
-    onSnapshot = firestoreModule.onSnapshot;
-    serverTimestamp = firestoreModule.serverTimestamp;
-    setDoc = firestoreModule.setDoc;
-    signInWithEmailAndPassword = authModule.signInWithEmailAndPassword;
+function isSheetConfigured() {
+  return Boolean(SHEET_SYNC_ENDPOINT && SHEET_SYNC_ENDPOINT !== "PASTE_APPS_SCRIPT_WEB_APP_URL");
+}
 
-    const app = appModule.initializeApp(firebaseConfig);
-    auth = authModule.getAuth(app);
-    db = firestoreModule.getFirestore(app);
-    authModule.onAuthStateChanged(auth, handleAuthState);
-    setSyncStatus("Sign in to sync");
-  } catch {
-    setSyncStatus("Cloud unavailable");
+function loadFromSheet() {
+  if (!isSheetConfigured()) {
+    setSyncStatus("Sheet not configured");
+    return;
   }
-}
 
-function isFirebaseConfigured() {
-  return Boolean(firebaseConfig?.apiKey && firebaseConfig.apiKey !== "PASTE_FIREBASE_API_KEY");
-}
-
-async function handleAuthSubmit(event) {
-  event.preventDefault();
-  if (!auth) return;
-
-  const email = authEmail.value.trim();
-  const password = authPassword.value;
-  if (!email || !password) return;
-
-  setSyncStatus("Signing in...");
-  try {
-    await signInWithEmailAndPassword(auth, email, password);
-  } catch (error) {
-    if (error.code === "auth/invalid-credential" || error.code === "auth/user-not-found") {
-      try {
-        await createUserWithEmailAndPassword(auth, email, password);
-      } catch {
-        setSyncStatus("Could not create account");
-      }
-    } else {
-      setSyncStatus("Sign in failed");
+  setSyncStatus("Loading sheet...");
+  jsonp(`${SHEET_SYNC_ENDPOINT}?action=load`).then((payload) => {
+    if (!payload.ok || !payload.state || !Array.isArray(payload.state.habits)) {
+      setSyncStatus("Sheet load failed");
+      return;
     }
-  }
-}
-
-async function handleSignOut() {
-  if (!auth) return;
-  await firebaseSignOut(auth);
-}
-
-async function handleAuthState(user) {
-  currentUser = user;
-  if (unsubscribeCloud) unsubscribeCloud();
-  unsubscribeCloud = null;
-  userDoc = null;
-  syncReady = false;
-
-  authForm.hidden = Boolean(user);
-  signOutButton.hidden = !user;
-
-  if (!user) {
-    setSyncStatus(isFirebaseConfigured() ? "Sign in to sync" : "Cloud not configured");
-    return;
-  }
-
-  authPassword.value = "";
-  userDoc = doc(db, "users", user.uid);
-  setSyncStatus("Syncing...");
-
-  const snapshot = await getDoc(userDoc);
-  if (snapshot.exists()) {
-    applyCloudState(snapshot.data());
-  } else {
-    await setDoc(userDoc, { habits: state.habits, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-  }
-
-  syncReady = true;
-  unsubscribeCloud = onSnapshot(userDoc, (cloudSnapshot) => {
-    if (!cloudSnapshot.exists()) return;
-    applyCloudState(cloudSnapshot.data());
-    setSyncStatus(`Synced as ${currentUser.email}`);
+    isApplyingSheetState = true;
+    state.habits = normalizeHabits(payload.state.habits);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    render();
+    isApplyingSheetState = false;
+    setSyncStatus(`Synced ${formatTime(new Date())}`);
+  }).catch(() => {
+    setSyncStatus("Sheet load failed");
   });
 }
 
-function applyCloudState(data) {
-  if (!Array.isArray(data.habits)) return;
-  applyingCloudState = true;
-  state.habits = normalizeHabits(data.habits);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  render();
-  applyingCloudState = false;
+function scheduleSheetSave() {
+  if (!isSheetConfigured()) {
+    setSyncStatus("Sheet not configured");
+    return;
+  }
+
+  setSyncStatus("Saving...");
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(saveToSheet, 500);
+}
+
+function saveToSheet() {
+  const form = new FormData();
+  form.append("action", "save");
+  form.append("data", JSON.stringify({ habits: state.habits }));
+
+  fetch(SHEET_SYNC_ENDPOINT, {
+    method: "POST",
+    mode: "no-cors",
+    body: form
+  }).then(() => {
+    setSyncStatus(`Saved ${formatTime(new Date())}`);
+  }).catch(() => {
+    setSyncStatus("Sheet save failed");
+  });
+}
+
+function jsonp(url) {
+  return new Promise((resolve, reject) => {
+    const callbackName = `habitLedgerCallback_${Date.now()}_${Math.round(Math.random() * 100000)}`;
+    const script = document.createElement("script");
+    const separator = url.includes("?") ? "&" : "?";
+    script.src = `${url}${separator}callback=${callbackName}&v=${Date.now()}`;
+    script.async = true;
+
+    window[callbackName] = (payload) => {
+      cleanup();
+      resolve(payload);
+    };
+    script.onerror = () => {
+      cleanup();
+      reject(new Error("JSONP failed"));
+    };
+
+    function cleanup() {
+      delete window[callbackName];
+      script.remove();
+    }
+
+    document.body.append(script);
+  });
 }
 
 function normalizeHabits(habits) {
@@ -404,6 +368,7 @@ function normalizeHabits(habits) {
     id: habit.id || crypto.randomUUID(),
     name: String(habit.name || "Untitled habit").slice(0, 34),
     color: habit.color || COLORS[0],
+    createdAt: habit.createdAt || new Date().toISOString(),
     completions: habit.completions && typeof habit.completions === "object" ? habit.completions : {}
   }));
 }
@@ -440,6 +405,10 @@ function formatShort(date) {
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+function formatTime(date) {
+  return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
 function getStreak(habit) {
   let cursor = new Date();
   let streak = 0;
@@ -451,5 +420,3 @@ function getStreak(habit) {
 
   return streak;
 }
-
-render();

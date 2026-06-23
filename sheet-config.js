@@ -1,0 +1,2 @@
+export const SHEET_ID = "1LNhzdi8fpgHp2u2tA8I5kNHg_kJMQe44AMK9Nx2hgiQ";
+export const SHEET_SYNC_ENDPOINT = "PASTE_APPS_SCRIPT_WEB_APP_URL";

@@ -1,10 +1,10 @@
-const CACHE_NAME = "habit-ledger-v4";
+const CACHE_NAME = "habit-ledger-v5";
 const APP_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
-  "./firebase-config.js",
+  "./sheet-config.js",
   "./manifest.webmanifest",
   "./icon.svg",
   "./apple-touch-icon.png",
